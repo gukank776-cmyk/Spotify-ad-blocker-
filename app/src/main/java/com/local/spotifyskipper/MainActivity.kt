@@ -1,83 +1,280 @@
 package com.local.spotifyskipper
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.android.material.materialswitch.MaterialSwitch
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var statusText: TextView
+    private lateinit var statusSummaryView: TextView
+    private lateinit var statsView: TextView
+    private lateinit var lastEventView: TextView
+    private lateinit var cooldownValueView: TextView
+    private lateinit var autoResumeSwitch: MaterialSwitch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 64, 48, 48)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(color(R.color.bg_dark))
+            isFillViewport = true
         }
 
-        statusText = TextView(this).apply {
-            textSize = 16f
-            setPadding(0, 0, 0, 32)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 56, 40, 56)
         }
-        layout.addView(statusText)
+        scroll.addView(root)
+
+        // Header
+        val titleView = TextView(this).apply {
+            text = "⚡ PulseResume Pro"
+            textSize = 26f
+            setTextColor(color(R.color.text_primary))
+            setPadding(0, 0, 0, 8)
+        }
+        root.addView(titleView)
+
+        val subtitleView = TextView(this).apply {
+            text = "Smooth Personal Playback Controller • No Shizuku"
+            textSize = 14f
+            setTextColor(color(R.color.text_secondary))
+            setPadding(0, 0, 0, 28)
+        }
+        root.addView(subtitleView)
+
+        // Card 1: Live Status & Telemetry
+        val telemetryCard = makeCard()
+        statusSummaryView = TextView(this).apply {
+            textSize = 15f
+            setTextColor(color(R.color.text_primary))
+            setPadding(0, 0, 0, 14)
+        }
+        telemetryCard.addView(statusSummaryView)
+
+        statsView = TextView(this).apply {
+            textSize = 15f
+            setTextColor(color(R.color.emerald_accent))
+            setPadding(0, 0, 0, 10)
+        }
+        telemetryCard.addView(statsView)
+
+        lastEventView = TextView(this).apply {
+            textSize = 13f
+            setTextColor(color(R.color.text_secondary))
+        }
+        telemetryCard.addView(lastEventView)
+        root.addView(telemetryCard)
+
+        spacer(root, 20)
+
+        // Card 2: Controls & Cooldown
+        val controlsCard = makeCard()
+
+        autoResumeSwitch = MaterialSwitch(this).apply {
+            text = "Auto-Resume on Ad Notification"
+            textSize = 15f
+            setTextColor(color(R.color.text_primary))
+            isChecked = PrefsManager.isAutoResumeEnabled(this@MainActivity)
+            setOnCheckedChangeListener { _, isChecked ->
+                PrefsManager.setAutoResumeEnabled(this@MainActivity, isChecked)
+                updateUI()
+            }
+        }
+        controlsCard.addView(autoResumeSwitch)
+
+        spacer(root, 16)
+
+        cooldownValueView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(color(R.color.text_secondary))
+            setPadding(0, 0, 0, 10)
+        }
+        controlsCard.addView(cooldownValueView)
+
+        val cooldownRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        for (sec in listOf(5, 10, 20)) {
+            val chipBtn = Button(this).apply {
+                text = "${sec}s"
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = if (sec != 20) 12 else 0
+                }
+                setOnClickListener {
+                    PrefsManager.setCooldownSeconds(this@MainActivity, sec)
+                    updateUI()
+                }
+            }
+            styleSecondaryButton(chipBtn)
+            cooldownRow.addView(chipBtn)
+        }
+        controlsCard.addView(cooldownRow)
+
+        spacer(root, 18)
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val testBtn = Button(this).apply {
+            text = "▶ Test Resume"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 12
+            }
+            setOnClickListener {
+                val comp = ComponentName(this@MainActivity, AdSkipListenerService::class.java)
+                PlaybackResumer.resumeSpotify(this@MainActivity, comp, bringToFront = false)
+                Toast.makeText(this@MainActivity, "Sent resume signal", Toast.LENGTH_SHORT).show()
+                updateUI()
+            }
+        }
+        stylePrimaryButton(testBtn)
+        actionRow.addView(testBtn)
+
+        val resetBtn = Button(this).apply {
+            text = "Reset Stats"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                PrefsManager.resetStats(this@MainActivity)
+                updateUI()
+            }
+        }
+        styleSecondaryButton(resetBtn)
+        actionRow.addView(resetBtn)
+        controlsCard.addView(actionRow)
+
+        root.addView(controlsCard)
+
+        spacer(root, 20)
+
+        // Card 3: Permissions
+        val permCard = makeCard()
+        val permTitle = TextView(this).apply {
+            text = "System Permissions"
+            textSize = 16f
+            setTextColor(color(R.color.text_primary))
+            setPadding(0, 0, 0, 14)
+        }
+        permCard.addView(permTitle)
 
         val btnNotif = Button(this).apply {
-            text = "1. Grant Notification Access"
+            text = "🔔 1. Notification Access"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }
-        layout.addView(btnNotif)
+        styleSecondaryButton(btnNotif)
+        permCard.addView(btnNotif)
+        spacer(permCard, 12)
 
         val btnOverlay = Button(this).apply {
-            text = "2. Allow Display Over Other Apps"
+            text = "🪟 2. Display Over Other Apps"
             setOnClickListener {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
                 )
-                startActivity(intent)
             }
         }
-        layout.addView(btnOverlay)
+        styleSecondaryButton(btnOverlay)
+        permCard.addView(btnOverlay)
+        spacer(permCard, 12)
 
         val btnBattery = Button(this).apply {
-            text = "3. Set Battery to Unrestricted"
+            text = "🔋 3. App Battery Settings"
             setOnClickListener {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-                startActivity(intent)
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                )
             }
         }
-        layout.addView(btnBattery)
+        styleSecondaryButton(btnBattery)
+        permCard.addView(btnBattery)
 
-        setContentView(layout)
+        root.addView(permCard)
+
+        setContentView(scroll)
     }
 
     override fun onResume() {
         super.onResume()
-        updateStatus()
+        updateUI()
     }
 
-    private fun updateStatus() {
+    private fun updateUI() {
         val enabledListeners = Settings.Secure.getString(
             contentResolver,
             "enabled_notification_listeners"
         ) ?: ""
         val notifOk = enabledListeners.contains(packageName)
         val overlayOk = Settings.canDrawOverlays(this)
+        val cooldown = PrefsManager.getCooldownSeconds(this)
 
-        statusText.text = """
-            Setup Checklist:
-            • Notification Access: ${if (notifOk) "READY" else "MISSING"}
-            • Display Over Apps: ${if (overlayOk) "READY" else "MISSING"}
+        autoResumeSwitch.isChecked = PrefsManager.isAutoResumeEnabled(this)
+        cooldownValueView.text = "Cooldown Window: ${cooldown}s between triggers"
+
+        statusSummaryView.text = """
+            • Notification Listener: ${if (notifOk) "ACTIVE ✓" else "NEEDS ACCESS"}
+            • Display Over Apps: ${if (overlayOk) "ACTIVE ✓" else "OPTIONAL / OFF"}
         """.trimIndent()
+
+        statsView.text = "Ads Caught: ${PrefsManager.getAdsCaught(this)}   •   Resumes: ${PrefsManager.getResumesCount(this)}"
+        lastEventView.text = "Latest: ${PrefsManager.getLastEvent(this)}"
     }
+
+    private fun makeCard(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(32, 28, 32, 28)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 28f
+            setColor(color(R.color.card_dark))
+            setStroke(2, color(R.color.card_stroke))
+        }
+    }
+
+    private fun stylePrimaryButton(btn: Button) {
+        btn.backgroundTintList = ColorStateList.valueOf(color(R.color.emerald_accent))
+        btn.setTextColor(Color.parseColor("#07110A"))
+        btn.allCaps = false
+    }
+
+    private fun styleSecondaryButton(btn: Button) {
+        btn.backgroundTintList = ColorStateList.valueOf(color(R.color.card_stroke))
+        btn.setTextColor(color(R.color.text_primary))
+        btn.allCaps = false
+    }
+
+    private fun spacer(parent: LinearLayout, heightPx: Int) {
+        parent.addView(
+            android.view.View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    heightPx
+                )
+            }
+        )
+    }
+
+    private fun color(id: Int): Int = ContextCompat.getColor(this, id)
 }
