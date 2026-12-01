@@ -9,8 +9,8 @@
 
     <application
         android:allowBackup="true"
-        android:label="Spotify Session Resumer"
-        android:theme="@style/Theme.AppCompat.DayNight.DarkActionBar">
+        android:label="@string/app_name"
+        android:theme="@style/Theme.SpotifyResumer">
 
         <activity
             android:name=".MainActivity"
