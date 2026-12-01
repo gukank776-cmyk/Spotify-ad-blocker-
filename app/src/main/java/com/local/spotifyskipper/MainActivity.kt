@@ -1,16 +1,13 @@
 package com.local.spotifyskipper
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import rikka.shizuku.Shizuku
 
 class MainActivity : AppCompatActivity() {
 
@@ -61,14 +58,6 @@ class MainActivity : AppCompatActivity() {
         }
         layout.addView(btnBattery)
 
-        val btnShizuku = Button(this).apply {
-            text = "4. Grant Shizuku Permission"
-            setOnClickListener {
-                requestShizukuPermission()
-            }
-        }
-        layout.addView(btnShizuku)
-
         setContentView(layout)
     }
 
@@ -84,33 +73,11 @@ class MainActivity : AppCompatActivity() {
         ) ?: ""
         val notifOk = enabledListeners.contains(packageName)
         val overlayOk = Settings.canDrawOverlays(this)
-        val shizukuOk = try {
-            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        } catch (e: Exception) {
-            false
-        }
 
         statusText.text = """
             Setup Checklist:
             • Notification Access: ${if (notifOk) "READY" else "MISSING"}
             • Display Over Apps: ${if (overlayOk) "READY" else "MISSING"}
-            • Shizuku Permission: ${if (shizukuOk) "READY" else "MISSING"}
         """.trimIndent()
-    }
-
-    private fun requestShizukuPermission() {
-        try {
-            if (!Shizuku.pingBinder()) {
-                Toast.makeText(this, "Start Shizuku service first!", Toast.LENGTH_LONG).show()
-                return
-            }
-            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-                Shizuku.requestPermission(1001)
-            } else {
-                Toast.makeText(this, "Shizuku already granted!", Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: Exception) {
-            Toast.makeText(this, "Shizuku not installed or not running", Toast.LENGTH_LONG).show()
-        }
     }
 }
