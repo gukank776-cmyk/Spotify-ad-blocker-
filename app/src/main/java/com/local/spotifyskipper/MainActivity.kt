@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -40,7 +41,6 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(root)
 
-        // Header
         val titleView = TextView(this).apply {
             text = "⚡ PulseResume Pro"
             textSize = 26f
@@ -57,7 +57,6 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(subtitleView)
 
-        // Card 1: Live Status & Telemetry
         val telemetryCard = makeCard()
         statusSummaryView = TextView(this).apply {
             textSize = 15f
@@ -82,13 +81,18 @@ class MainActivity : AppCompatActivity() {
 
         spacer(root, 20)
 
-        // Card 2: Controls & Cooldown
         val controlsCard = makeCard()
 
-        autoResumeSwitch = MaterialSwitch(this).apply {
+        val switchLabel = TextView(this).apply {
             text = "Auto-Resume on Ad Notification"
             textSize = 15f
             setTextColor(color(R.color.text_primary))
+            setPadding(0, 0, 0, 6)
+        }
+        controlsCard.addView(switchLabel)
+
+        autoResumeSwitch = MaterialSwitch(this).apply {
+            text = "Active Monitoring"
             isChecked = PrefsManager.isAutoResumeEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, isChecked ->
                 PrefsManager.setAutoResumeEnabled(this@MainActivity, isChecked)
@@ -121,7 +125,11 @@ class MainActivity : AppCompatActivity() {
                     updateUI()
                 }
             }
-            styleSecondaryButton(chipBtn)
+            if (PrefsManager.getCooldownSeconds(this) == sec) {
+                stylePrimaryButton(chipBtn)
+            } else {
+                styleSecondaryButton(chipBtn)
+            }
             cooldownRow.addView(chipBtn)
         }
         controlsCard.addView(cooldownRow)
@@ -163,7 +171,6 @@ class MainActivity : AppCompatActivity() {
 
         spacer(root, 20)
 
-        // Card 3: Permissions
         val permCard = makeCard()
         val permTitle = TextView(this).apply {
             text = "System Permissions"
@@ -231,6 +238,7 @@ class MainActivity : AppCompatActivity() {
         val cooldown = PrefsManager.getCooldownSeconds(this)
 
         autoResumeSwitch.isChecked = PrefsManager.isAutoResumeEnabled(this)
+        autoResumeSwitch.text = if (autoResumeSwitch.isChecked) "Enabled" else "Paused"
         cooldownValueView.text = "Cooldown Window: ${cooldown}s between triggers"
 
         statusSummaryView.text = """
@@ -256,18 +264,18 @@ class MainActivity : AppCompatActivity() {
     private fun stylePrimaryButton(btn: Button) {
         btn.backgroundTintList = ColorStateList.valueOf(color(R.color.emerald_accent))
         btn.setTextColor(Color.parseColor("#07110A"))
-        btn.allCaps = false
+        btn.isAllCaps = false
     }
 
     private fun styleSecondaryButton(btn: Button) {
         btn.backgroundTintList = ColorStateList.valueOf(color(R.color.card_stroke))
         btn.setTextColor(color(R.color.text_primary))
-        btn.allCaps = false
+        btn.isAllCaps = false
     }
 
     private fun spacer(parent: LinearLayout, heightPx: Int) {
         parent.addView(
-            android.view.View(this).apply {
+            View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     heightPx
