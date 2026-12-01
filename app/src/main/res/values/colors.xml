@@ -1,0 +1,10 @@
+<resources>
+    <color name="bg_dark">#0E1210</color>
+    <color name="card_dark">#171E1A</color>
+    <color name="card_stroke">#26332B</color>
+    <color name="emerald_accent">#1ED760</color>
+    <color name="emerald_dark">#128C3E</color>
+    <color name="text_primary">#F4F7F5</color>
+    <color name="text_secondary">#9FB0A6</color>
+    <color name="warn_amber">#F5B041</color>
+</resources>
