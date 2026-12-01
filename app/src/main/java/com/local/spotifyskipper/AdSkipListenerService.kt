@@ -1,22 +1,22 @@
 package com.local.spotifyskipper
 
-import android.content.Context
-import android.content.Intent
-import android.media.AudioManager
-import android.os.Handler
-import android.os.Looper
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.view.KeyEvent
 
 class AdSkipListenerService : NotificationListenerService() {
 
     private var lastTriggerTime = 0L
-    private val cooldownMs = 10_000L
     private val spotifyPkg = "com.spotify.music"
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        PrefsManager.setLastEvent(this, "Listener connected & watching notifications")
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn?.packageName != spotifyPkg) return
+        if (!PrefsManager.isAutoResumeEnabled(this)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence("android.title")?.toString() ?: ""
@@ -24,33 +24,25 @@ class AdSkipListenerService : NotificationListenerService() {
 
         val isAd = title.contains("Advertisement", ignoreCase = true) ||
                    text.contains("Advertisement", ignoreCase = true) ||
+                   title.contains("Spotify Ad", ignoreCase = true) ||
+                   text.contains("Spotify Ad", ignoreCase = true) ||
                    (title.equals("Spotify", ignoreCase = true) && text.isBlank())
 
+        val cooldownMs = PrefsManager.getCooldownSeconds(this) * 1000L
         val now = System.currentTimeMillis()
+
         if (isAd && (now - lastTriggerTime > cooldownMs)) {
             lastTriggerTime = now
-            triggerSpotifyResume()
+            PrefsManager.incrementAdsCaught(this)
+            PrefsManager.setLastEvent(this, "Ad detected: ${title.ifBlank { "Spotify Ad" }}")
+
+            val overlayAllowed = android.provider.Settings.canDrawOverlays(this)
+            val comp = ComponentName(this, AdSkipListenerService::class.java)
+            PlaybackResumer.resumeSpotify(
+                context = this,
+                listenerComponent = comp,
+                bringToFront = overlayAllowed
+            )
         }
-    }
-
-    private fun triggerSpotifyResume() {
-        val handler = Handler(Looper.getMainLooper())
-
-        handler.postDelayed({
-            val launchIntent = packageManager.getLaunchIntentForPackage(spotifyPkg)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-            if (launchIntent != null) {
-                startActivity(launchIntent)
-            }
-        }, 800L)
-
-        handler.postDelayed({
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val downEvent = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)
-            val upEvent = KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY)
-            audioManager.dispatchMediaKeyEvent(downEvent)
-            audioManager.dispatchMediaKeyEvent(upEvent)
-        }, 2000L)
     }
 }
