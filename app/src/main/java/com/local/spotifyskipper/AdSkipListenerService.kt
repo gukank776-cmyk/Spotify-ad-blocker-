@@ -2,14 +2,12 @@ package com.local.spotifyskipper
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.KeyEvent
-import rikka.shizuku.Shizuku
 
 class AdSkipListenerService : NotificationListenerService() {
 
@@ -31,19 +29,11 @@ class AdSkipListenerService : NotificationListenerService() {
         val now = System.currentTimeMillis()
         if (isAd && (now - lastTriggerTime > cooldownMs)) {
             lastTriggerTime = now
-            restartAndResumeSpotify()
+            triggerSpotifyResume()
         }
     }
 
-    private fun restartAndResumeSpotify() {
-        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-            try {
-                Shizuku.newProcess(arrayOf("am", "force-stop", spotifyPkg), null, null).waitFor()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-
+    private fun triggerSpotifyResume() {
         val handler = Handler(Looper.getMainLooper())
 
         handler.postDelayed({
@@ -53,7 +43,7 @@ class AdSkipListenerService : NotificationListenerService() {
             if (launchIntent != null) {
                 startActivity(launchIntent)
             }
-        }, 1500L)
+        }, 800L)
 
         handler.postDelayed({
             val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -61,6 +51,6 @@ class AdSkipListenerService : NotificationListenerService() {
             val upEvent = KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY)
             audioManager.dispatchMediaKeyEvent(downEvent)
             audioManager.dispatchMediaKeyEvent(upEvent)
-        }, 3500L)
+        }, 2000L)
     }
 }
